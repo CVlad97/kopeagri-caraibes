@@ -102,7 +102,7 @@ function App() {
             <Route path="/appels-offre" element={<ProtectedRoute><Layout><AppelOffrePage /></Layout></ProtectedRoute>} />
             <Route path="/adhesion" element={<ProtectedRoute><Layout><AdhesionPage /></Layout></ProtectedRoute>} />
             <Route path="/facturation" element={<ProtectedRoute><Layout><FacturationPage /></Layout></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute><Layout><AdminPage /></Layout></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute roles={['gie', 'institution', 'admin']}><Layout><AdminPage /></Layout></ProtectedRoute>} />
             <Route path="/export" element={<ProtectedRoute><Layout><ExportPage /></Layout></ProtectedRoute>} />
             <Route path="/calendar" element={<ProtectedRoute><Layout><SeasonalCalendarPage /></Layout></ProtectedRoute>} />
             <Route path="/qr-codes" element={<ProtectedRoute><Layout><QRCodesPage /></Layout></ProtectedRoute>} />
@@ -113,12 +113,12 @@ function App() {
             <Route path="/partenariat" element={<PilotPartnershipPage />} />
             <Route path="/lot/:lotId" element={<LotPublicPage />} />
             <Route path="/notifications" element={<ProtectedRoute><Layout><NotificationsPage /></Layout></ProtectedRoute>} />
-            <Route path="/export-data" element={<ProtectedRoute><Layout><ExportDataPage /></Layout></ProtectedRoute>} />
+            <Route path="/export-data" element={<ProtectedRoute roles={['gie', 'institution', 'admin']}><Layout><ExportDataPage /></Layout></ProtectedRoute>} />
             <Route path="/ai-arbitrage" element={<ProtectedRoute><Layout><AiArbitragePage /></Layout></ProtectedRoute>} />
             <Route path="/partners" element={<ProtectedRoute><Layout><PartnersPage /></Layout></ProtectedRoute>} />
             <Route path="/pricing" element={<ProtectedRoute><Layout><PricingPage /></Layout></ProtectedRoute>} />
             <Route path="/marketplace" element={<ProtectedRoute><Layout><MarketplacePage /></Layout></ProtectedRoute>} />
-            <Route path="/erp" element={<ProtectedRoute><Layout><ErpPage /></Layout></ProtectedRoute>} />
+            <Route path="/erp" element={<ProtectedRoute roles={['gie', 'institution', 'admin']}><Layout><ErpPage /></Layout></ProtectedRoute>} />
             <Route path="/e-invoicing" element={<ProtectedRoute><Layout><EInvoicingPage /></Layout></ProtectedRoute>} />
             <Route path="/gie" element={<ProtectedRoute><Layout><GiePage /></Layout></ProtectedRoute>} />
             <Route path="/equipes-pilotes" element={<PartnerTeamsPage />} />
