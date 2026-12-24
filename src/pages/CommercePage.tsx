@@ -3,10 +3,11 @@ import type { Session } from '@supabase/supabase-js'
 import { Link } from 'react-router-dom'
 import { getRealClient } from '../lib/supabase'
 import { PRICE_REFERENCES } from '../services/billingService'
+import { beginReservation, completeReservation, pendingReservation } from '../lib/reservationRecovery'
 import '../styles/partner-registration.css'
 
 type Lot={id:string;owner_id:string;product:string;qty:number;unit:string;price_per_unit:number;commune:string;available_date:string}
-type Order={id:string;owner_id:string;seller_id:string;ref:string;status:string;total:number;delivery_info:string;items:{product:string;qty:number;unit:string;price:number}[]}
+type Order={id:string;owner_id:string;seller_id:string;lot_id:string|null;request_key:string|null;ref:string;status:string;total:number;delivery_info:string;items:{product:string;qty:number;unit:string;price:number}[]}
 type Event={id:number;order_id:string;status:string;note:string;created_at:string}
 const labels:Record<string,string>={reserved:'Demande réservée',accepted:'Acceptée',ready:'Prête',collected:'Enlevée',delivered:'Réception confirmée',cancelled:'Annulée'}
 const next:Record<string,string>={reserved:'accepted',accepted:'ready',ready:'collected'}
@@ -17,15 +18,20 @@ export default function CommercePage(){
  const [offer,setOffer]=useState({product:'',qty:'',unit:'kg',price:'',commune:'',available:''})
  const [pricingQuery,setPricingQuery]=useState(''),[pricingQty,setPricingQty]=useState('100'),[pricingUnitPrice,setPricingUnitPrice]=useState('')
  const [requests,setRequests]=useState<Record<string,{qty:string;delivery:string}>>({}),[notes,setNotes]=useState<Record<string,string>>({})
- const keys=useRef<Record<string,string>>({})
  const loadVersion=useRef(0),taskLock=useRef(false)
  async function load(s:Session){
   const version=++loadVersion.current
   const c=await getRealClient()
-  const results=await Promise.all([c.from('commerce_settings').select('pilot_enabled').single(),c.from('partner_applications').select('role,status').eq('user_id',s.user.id).maybeSingle(),c.from('lots').select('id,owner_id,product,qty,unit,price_per_unit,commune,available_date').eq('active',true).order('created_at',{ascending:false}),c.from('orders').select('id,owner_id,seller_id,ref,status,total,delivery_info,items').order('created_at',{ascending:false}),c.from('order_events').select('id,order_id,status,note,created_at').order('created_at',{ascending:false})])
+  const results=await Promise.all([c.from('commerce_settings').select('pilot_enabled').single(),c.from('partner_applications').select('role,status').eq('user_id',s.user.id).maybeSingle(),c.from('lots').select('id,owner_id,product,qty,unit,price_per_unit,commune,available_date').eq('active',true).order('created_at',{ascending:false}),c.from('orders').select('id,owner_id,seller_id,lot_id,request_key,ref,status,total,delivery_info,items').order('created_at',{ascending:false}),c.from('order_events').select('id,order_id,status,note,created_at').order('created_at',{ascending:false})])
   if(version!==loadVersion.current)return
   for(const r of results)if(r.error)throw r.error
   setEnabled(results[0].data?.pilot_enabled===true);setApproved(results[1].data?.status==='approved');setRole(results[1].data?.role||'')
+  // Recover acknowledged requests after browser reload without storing delivery details.
+  for(const order of (results[3].data||[]) as Order[]){
+   if(order.owner_id===s.user.id && order.lot_id && order.request_key){
+    try{if(pendingReservation(localStorage,s.user.id,order.lot_id)===order.request_key)completeReservation(localStorage,s.user.id,order.lot_id,order.request_key)}catch{/* fail closed on next reservation attempt */}
+   }
+  }
   setLots((results[2].data||[]) as unknown as Lot[]);setOrders((results[3].data||[]) as unknown as Order[]);setEvents((results[4].data||[]) as unknown as Event[])
  }
  useEffect(()=>{let live=true;let off=()=>{};getRealClient().then(async c=>{
@@ -36,13 +42,27 @@ export default function CommercePage(){
  async function task(fn:()=>Promise<void>){if(taskLock.current)return;taskLock.current=true;setBusy(true);setError('');setNotice('');try{await fn();if(session)await load(session)}catch(e){setError(message(e))}finally{taskLock.current=false;setBusy(false)}}
  const seller=approved&&['producteur','pecheur','fournisseur','gie'].includes(role)
  const buyer=approved&&['acheteur_b2b','acheteur_b2c','gie','fournisseur'].includes(role)
- function editRequest(id:string,k:'qty'|'delivery',value:string){delete keys.current[id];setRequests(r=>({...r,[id]:{qty:r[id]?.qty||'',delivery:r[id]?.delivery||'',[k]:value}}))}
+ function editRequest(id:string,k:'qty'|'delivery',value:string){setRequests(r=>({...r,[id]:{qty:r[id]?.qty||'',delivery:r[id]?.delivery||'',[k]:value}}))}
  async function reserve(l:Lot){
   const r=requests[l.id];if(!r?.delivery.trim()||!Number.isFinite(Number(r.qty))||Number(r.qty)<=0)throw Error('Indiquez la quantité et les modalités de retrait ou livraison.')
-  const key=keys.current[l.id]||(keys.current[l.id]=crypto.randomUUID()),c=await getRealClient()
-  const result=await c.rpc('reserve_pilot_lot',{p_lot:l.id,p_qty:Number(r.qty),p_request:key,p_delivery:r.delivery})
-  if(result.error)throw result.error
-  delete keys.current[l.id];setRequests(v=>({...v,[l.id]:{qty:'',delivery:''}}));setNotice('Demande enregistrée. Aucun paiement déclenché.')
+  const userId=session?.user.id;if(!userId)throw Error('Connexion requise.')
+  const qty=Number(r.qty),delivery=r.delivery.trim()
+  const send=async()=>{
+   const c=await getRealClient()
+   const prior=pendingReservation(localStorage,userId,l.id)
+   const key=await beginReservation(localStorage,userId,l.id,qty,delivery)
+   const result=await c.rpc('reserve_pilot_lot',{p_lot:l.id,p_qty:qty,p_request:key,p_delivery:delivery})
+   if(result.error){
+    // A definitive SQL rejection on the first attempt rolled back; ambiguous failures retain the key.
+    if(!prior&&result.error.code==='P0001')completeReservation(localStorage,userId,l.id,key)
+    throw result.error
+   }
+   if(typeof result.data!=='string'||!result.data)throw Error('Réservation à vérifier. Consultez vos demandes.')
+   completeReservation(localStorage,userId,l.id,key)
+  }
+  if(navigator.locks)await navigator.locks.request('kopeagri-reservation:'+userId+':'+l.id,send)
+  else throw Error('Ce navigateur ne permet pas de sécuriser les réservations. Utilisez un navigateur récent.')
+  setRequests(v=>({...v,[l.id]:{qty:'',delivery:''}}));setNotice('Demande enregistrée. Aucun paiement déclenché.')
  }
  async function transition(o:Order,status:string){
   const c=await getRealClient(),r=await c.rpc('transition_pilot_order',{p_order:o.id,p_status:status,p_note:notes[o.id]||''})
