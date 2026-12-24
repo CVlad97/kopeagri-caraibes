@@ -127,9 +127,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [isDemo, setIsDemo] = useState(false)
-  const [demoEnabled, setDemoEnabled] = useState<boolean>(() => isDemoExplicitlyEnabled())
+  const [demoEnabled, setDemoEnabled] = useState<boolean>(() => isDemoBuildEnabled() && isDemoExplicitlyEnabled())
 
   const enableDemo = () => {
+    if (!isDemoBuildEnabled()) return
     try { localStorage.setItem('kopeagri_demo_enabled', '1') } catch { /* ignore */ }
     setDemoEnabled(true)
   }
@@ -170,7 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [])
 
   const signIn = async (email: string, password: string): Promise<string | null> => {
-    if ((demoEnabled || isDemoBuildEnabled()) && DEMO_USERS[email] && password === DEMO_USERS[email].password) {
+    if (isDemoBuildEnabled() && DEMO_USERS[email] && password === DEMO_USERS[email].password) {
       setUser({ id: DEMO_USERS[email].id, email: DEMO_USERS[email].email })
       setProfile(DEMO_USERS[email])
       setIsDemo(true)
@@ -219,6 +220,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }
 
   const enterDemoMode = () => {
+    if (!isDemoBuildEnabled()) return
     enableDemo()
     setUser({ id: 'demo-prod-1', email: 'producteur@demo.fr' })
     setProfile(DEMO_USERS['producteur@demo.fr'])
