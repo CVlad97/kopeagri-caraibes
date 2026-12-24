@@ -17,7 +17,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; roles?: string[] }> 
   if (!user && demoEnabled) return <div className="loading-screen"><div className="spinner" /></div>
   if (!user) return <Navigate to="/login" replace />
   if (!isDemo) return <Navigate to="/marche-pilote/" replace />
-  if (roles && profile && !roles.includes(profile.role)) return <Navigate to="/dashboard" replace />
+  if (roles && (!profile || !roles.includes(profile.role))) return <Navigate to="/marche-pilote/" replace />
   return <>{children}</>
 }
 
