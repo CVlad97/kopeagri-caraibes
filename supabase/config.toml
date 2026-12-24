@@ -52,7 +52,7 @@ file_size_limit = "10MB"
 allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "image/tiff"]
 
 [functions.send-notification]
-verify_jwt = false
+verify_jwt = true
 
 [functions.stripe-webhook]
 verify_jwt = false
