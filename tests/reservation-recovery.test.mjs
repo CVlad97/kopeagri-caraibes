@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {beginReservation,completeReservation,pendingReservation} from '../src/lib/reservationRecovery.ts';
+const storage=()=>{const map=new Map();return {map,getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}};
+const start=(s,u='user',l='lot',q=3,d='adresse privée')=>beginReservation(s,u,l,q,d);
+test('reload/retry reuses durable key',async()=>{let s=storage();assert.equal(await start(s),await start({...s}));});
+test('changed payload rejected',async()=>{let s=storage();await start(s);await assert.rejects(start(s,'user','lot',4));});
+test('different users isolated',async()=>{let s=storage();assert.notEqual(await start(s),await start(s,'other'));});
+test('different lots isolated',async()=>{let s=storage();assert.notEqual(await start(s),await start(s,'user','other'));});
+test('delivery address not persisted',async()=>{let s=storage();await start(s);assert.ok(![...s.map.values()].join('').includes('adresse privée'));});
+test('wrong acknowledgement cannot clear pending',async()=>{let s=storage(),key=await start(s);completeReservation(s,'user','lot','other');assert.equal(pendingReservation(s,'user','lot'),key);});
+test('confirmed acknowledgement permits new request',async()=>{let s=storage(),key=await start(s);completeReservation(s,'user','lot',key);assert.equal(pendingReservation(s,'user','lot'),null);assert.notEqual(await start(s),key);});
+test('storage failure blocks submission',async()=>{let s=storage();s.setItem=()=>{throw Error('disabled')};await assert.rejects(start(s));});
+test('silent storage failure blocks submission',async()=>{let s=storage();s.setItem=()=>{};await assert.rejects(start(s));});
+test('corrupt persisted request blocks submission',async()=>{let s=storage();await start(s);s.map.set([...s.map.keys()][0],'invalid');await assert.rejects(start(s));});
