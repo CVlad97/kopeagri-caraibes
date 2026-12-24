@@ -1,3 +1,4 @@
+import { csvCell, fecField } from '../lib/escape'
 import React, { useState, useEffect, useMemo } from 'react'
 import {
   BarChart3, Users, TrendingUp, DollarSign, ArrowRight, Plus, X,
@@ -104,7 +105,7 @@ function setStore<T>(key: string, data: T[]): void {
 function exportCSV(data: Record<string, string | number>[], filename: string): void {
   if (data.length === 0) return
   const headers = Object.keys(data[0])
-  const rows = data.map(r => headers.map(h => `"${String(r[h]).replace(/"/g, '""')}"`).join(','))
+  const rows = data.map(r => headers.map(h => csvCell(r[h])).join(','))
   const csv = [headers.join(','), ...rows].join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -152,7 +153,7 @@ function exportFEC(pipeline: CRMPipeline[]): void {
     ecritureNum++
   })
 
-  const csv = [headers.join('|'), ...rows.map(r => r.join('|'))].join('\n')
+  const csv = [headers.join('|'), ...rows.map(r => r.map(fecField).join('|'))].join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

@@ -1,3 +1,4 @@
+import { csvCell } from '../lib/escape'
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -180,7 +181,7 @@ function exportCSV(lots: MarketplaceLot[]): void {
     l.product, l.producer, l.commune, l.qty, l.unit, l.price,
     l.originalPrice || '', l.category, l.status, l.quality,
     l.certs.join('; '), l.expiresAt, l.description
-  ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+  ].map(csvCell).join(','))
   const csv = [headers.join(','), ...rows].join('\n')
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

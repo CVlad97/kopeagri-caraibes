@@ -1,3 +1,4 @@
+import { csvCell } from '../lib/escape'
 import React, { useState } from 'react'
 import {
   Check, X, Star, Crown, Zap, Truck, ShoppingCart, Building2,
@@ -157,8 +158,8 @@ const FEATURE_ROWS = [
 /* ===== CSV ===== */
 function exportCSV(): void {
   const headers = ['Plan', 'Prix mensuel (€)', 'Prix annuel (€)', 'Cible']
-  const rows = TIERS.map(t => [`"${t.plan}"`, t.priceMonth, t.priceYear, `"${t.target}"`].join(','))
-  rows.push([`"${INSTITUTION_TIER.plan}"`, 'Sur devis', 'Sur devis', `"${INSTITUTION_TIER.target}"`].join(','))
+  const rows = TIERS.map(t => [t.plan, t.priceMonth, t.priceYear, t.target].map(csvCell).join(','))
+  rows.push([INSTITUTION_TIER.plan, 'Sur devis', 'Sur devis', INSTITUTION_TIER.target].map(csvCell).join(','))
   const csv = [headers.join(','), ...rows].join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

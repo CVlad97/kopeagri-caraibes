@@ -1,3 +1,4 @@
+import { csvCell } from '../lib/escape'
 import React, { useState, useEffect } from 'react'
 import { Download, FileSpreadsheet, Users, Truck, ShoppingCart, Package, FileText, Calendar } from 'lucide-react'
 import { getAll, getAllRFQ } from '../services/dataService'
@@ -5,8 +6,8 @@ import { getAllDocuments } from '../services/billingService'
 
 function toCSV(headers: string[], rows: string[][]): string {
   const bom = '\uFEFF'
-  const headerLine = headers.map(h => `"${h}"`).join(';')
-  const dataLines = rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';'))
+  const headerLine = headers.map(csvCell).join(';')
+  const dataLines = rows.map(r => r.map(csvCell).join(';'))
   return bom + [headerLine, ...dataLines].join('\n')
 }
 

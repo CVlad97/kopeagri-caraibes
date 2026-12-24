@@ -1,3 +1,4 @@
+import { csvCell } from '../lib/escape'
 import React, { useState, useEffect, useMemo } from 'react'
 import {
   Search, Plus, Mail, Phone, Globe, Handshake, Filter,
@@ -240,8 +241,8 @@ function deletePartner(id: string): void {
 function exportCSV(partners: Partner[]): void {
   const headers = ['Nom', 'Type', 'Statut', 'Email', 'Téléphone', 'Site web', 'Adresse', 'Description']
   const rows = partners.map(p => [
-    p.name, p.type, p.status, p.email, p.phone, p.website, p.address, p.description.replace(/"/g, '""')
-  ].map(v => `"${v}"`).join(','))
+    p.name, p.type, p.status, p.email, p.phone, p.website, p.address, p.description
+  ].map(csvCell).join(','))
   const csv = [headers.join(','), ...rows].join('\n')
   const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

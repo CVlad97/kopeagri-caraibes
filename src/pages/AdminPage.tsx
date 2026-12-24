@@ -1,3 +1,4 @@
+import { csvCell } from '../lib/escape'
 import React, { useState, useEffect } from 'react'
 import { BarChart3, Users, Truck, ShoppingCart, Download, Eye, EyeOff, Trash2, Search, DownloadCloud } from 'lucide-react'
 import { getAll, toggleActive, remove } from '../services/dataService'
@@ -54,11 +55,11 @@ const AdminPage: React.FC = () => {
     const csv = [
       headers.join(','),
       ...data.map((d: any) => [
-        `"${d.name}"`, `"${d.contact}"`, d.phone, d.commune,
-        `"${d.cultures?.join('; ') || d.services?.join('; ') || d.type}"`,
+        d.name, d.contact, d.phone, d.commune,
+        d.cultures?.join('; ') || d.services?.join('; ') || d.type,
         d.fleet || d.certifications?.join('; ') || '',
         d.active ? 'Oui' : 'Non',
-      ].join(','))
+      ].map(csvCell).join(','))
     ].join('\n')
     const blob = new Blob([csv], { type: 'text/csv' })
     const url = URL.createObjectURL(blob)
