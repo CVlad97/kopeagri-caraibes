@@ -16,7 +16,10 @@ const styles = `
   .nav-links a:hover { color:#1d6b46; }
   .button { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:12px; padding:12px 17px; font-weight:800; cursor:pointer; transition:transform .2s, box-shadow .2s; }
   .button:hover { transform:translateY(-2px); box-shadow:0 10px 24px #173b2d20; }
-  .button-primary { color:white; background:#1d6b46; }
+  .hub a.button-primary { color:#fff; background:#1d6b46; }
+  .hub a.button-primary:hover { color:#fff; background:#124c35; }
+  .hub a.button:focus-visible { outline:3px solid #f4c95d; outline-offset:3px; }
+  .hub .hero-actions { justify-content:flex-start; }
   .button-gold { color:#173b2d; background:#f4c95d; }
   .button-light { background:white; color:#1d6b46; border:1px solid #dce9df; }
   .hub .hero { display:grid; grid-template-columns:1.1fr .9fr; gap:32px; align-items:center; padding:38px 34px; margin-top:12px; border-radius:24px; background:linear-gradient(90deg,rgba(8,34,25,.86) 0%,rgba(8,34,25,.5) 58%,rgba(8,34,25,.12) 100%),url('${import.meta.env.BASE_URL}visuals/le-vauclin-market.jpg') center/cover; box-shadow:0 12px 35px #183b2820; }
@@ -145,7 +148,7 @@ export default function LandingOfficiellePage() {
 
             <div className="eyebrow">Pilote Martinique · ouvert aux partenaires</div>
             <h1 id="hero-title">La production locale,<br /><span>enfin coordonnée.</span></h1>
-            <p className="hero-copy">KopéAgri transforme les disponibilités dispersées en débouchés concrets : volumes regroupés, logistique organisée et origine suivie.</p>
+            <p className="hero-copy">KopéAgri prépare le rapprochement des producteurs, pêcheurs, transporteurs et acheteurs, dont les traiteurs de Martinique. Les volumes, la livraison et la traçabilité sont confirmés au cas par cas.</p>
             <div className="hero-actions"><Link className="button button-primary" to={role.href}>{role.action} →</Link><Link className="button button-gold" to="/devis-approvisionnement">Demander un devis approvisionnement →</Link><a className="button button-light" href="#catalogue-public">Voir les produits</a></div>
             <div className="micro-proof"><span>✓ Sans engagement</span><span>✓ Pensé pour le terrain</span><span><strong>●</strong> Données du pilote</span></div>
 
@@ -178,7 +181,7 @@ export default function LandingOfficiellePage() {
             </article>)}
           </div>
           <p className="kp-market-disclaimer">Photos de fruits et légumes : Unsplash. Langouste : Wikimedia Commons (CC BY-SA 2.0). Les photos ne représentent pas les stocks des partenaires. Les prix de démonstration sont fictifs, non issus d’un relevé de marché. Les tarifs réels seront renseignés par les partenaires. Prix, disponibilité, origine exacte et livraison à confirmer avant toute commande. Aucun stock réel n'est garanti dans cette vitrine.</p>
-          <Link className="button button-primary" to="/devis-approvisionnement">Demander un prix ou une livraison →</Link> <Link className="button button-gold" to="/demo?next=%2Fmarketplace">Tester la marketplace (démo) →</Link>
+          <Link className="button button-primary" to="/devis-approvisionnement">Demander un prix ou une livraison →</Link> 
         </section>
         <section className="fresco fresco-photos" aria-labelledby="fresco-title">
           <div className="eyebrow" style={{color:'#f0c66b'}}>Terre · Mer · Transmission · Innovation</div>
@@ -202,7 +205,7 @@ export default function LandingOfficiellePage() {
         <section className="section" aria-labelledby="pilote-langouste">
           <div className="market-card" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:22,alignItems:'center',border:'2px solid #e6c77b'}}>
             <img src={import.meta.env.BASE_URL+'visuals/langouste-house/terrasse.jpg'} alt="Terrasse réelle Langouste House à Fond-Lahaye" loading="lazy" style={{width:'100%',height:240,objectFit:'cover',borderRadius:14}}/>
-            <div><div className="eyebrow">Partenaire pilote mis en avant</div><h2 id="pilote-langouste">Langouste House / Vivier Caraïbe</h2><p>Produits de la mer à Schœlcher : approvisionnement B2B, B2C et étude d’export, uniquement sur devis et sous réserve de disponibilité et de conformité.</p><Link className="button button-primary" to="/mareyage">Découvrir le mareyage B2B / B2C →</Link> <Link className="button button-gold" to="/demo?next=%2Fmarketplace">Tester la marketplace (démo) →</Link> <Link className="button button-light" to="/partenaire/langouste-house">Voir le partenaire Langouste House →</Link></div>
+            <div><div className="eyebrow">Piste d’approvisionnement à confirmer</div><h2 id="pilote-langouste">Langouste House / Vivier Caraïbe</h2><p>Produits de la mer à Schœlcher : approvisionnement B2B, B2C et étude d’export, uniquement sur devis et sous réserve de disponibilité et de conformité.</p><Link className="button button-primary" to="/mareyage">Découvrir le mareyage B2B / B2C →</Link>  <Link className="button button-light" to="/partenaire/langouste-house">Voir la fiche Langouste House →</Link></div>
           </div>
         </section>
 
