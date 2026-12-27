@@ -100,7 +100,11 @@ function deleteInvoice(id: string): void {
 // Escape values at the export boundary; store original data unchanged.
 function escapeInvoiceMarkup(value: unknown): string {
   const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
-  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[&<>"']/g, c => entities[c])
+  const clean = Array.from(String(value ?? ''), c => {
+    const n = c.codePointAt(0)!
+    return ((n < 32 && n !== 9 && n !== 10 && n !== 13) || n === 65534 || n === 65535) ? '' : c
+  }).join('')
+  return clean.replace(/[&<>"']/g, c => entities[c])
 }
 function invoiceCsvCell(value: unknown): string {
   const raw = String(value ?? '')
