@@ -57,7 +57,7 @@ const MENTIONS_LEGALES_DEFAULT = `En application de l'article L.441-9 du Code de
 Pénalités de retard : 3 fois le taux d'intérêt légal en vigueur. 
 Indemnité forfaitaire pour frais de recouvrement : 40€ (art. L.441-6 et D.441-5 du Code de commerce).
 Escompte pour paiement anticipé : néant.
-Conformément à la loi 2024 sur la facturation électronique, cette facture est émise au format Factur-X (CII Cross Industry Invoice).`
+Document généré ; conformité du format électronique à vérifier avant transmission.`
 
 /* ===== CRUD ===== */
 function generateId(): string {
@@ -97,6 +97,26 @@ function deleteInvoice(id: string): void {
 }
 
 /* ===== Factur-X XML Generation ===== */
+// Escape values at the export boundary; store original data unchanged.
+function escapeInvoiceMarkup(value: unknown): string {
+  const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+  const clean = Array.from(String(value ?? ''), c => {
+    const n = c.codePointAt(0)!
+    return ((n < 32 && n !== 9 && n !== 10 && n !== 13) || n === 65534 || n === 65535) ? '' : c
+  }).join('')
+  return clean.replace(/[&<>"']/g, c => entities[c])
+}
+function invoiceCsvCell(value: unknown): string {
+  const raw = String(value ?? '')
+  const numeric = /^-?\d+(?:[.,]\d+)?$/.test(raw)
+  const dangerous = /^\s*[=+\-@]/.test(raw) || /^[\t\r\n]/.test(raw)
+  const safe = !numeric && dangerous ? "'" + raw : raw
+  return '"' + safe.replace(/"/g, '""') + '"'
+}
+function invoiceFecField(value: unknown): string {
+  return String(value ?? '').replace(/[|\r\n\t]+/g, ' ').trim()
+}
+
 function generateFacturX(invoice: EInvoice): string {
   const lines = invoice.lignes.map((l, i) => `
     <ram:IncludedSupplyChainTradeLineItem>
@@ -104,7 +124,7 @@ function generateFacturX(invoice: EInvoice): string {
         <ram:LineID>${i + 1}</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
-        <ram:Name>${l.description}</ram:Name>
+        <ram:Name>${escapeInvoiceMarkup(l.description)}</ram:Name>
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:NetPriceProductTradePrice>
@@ -112,13 +132,13 @@ function generateFacturX(invoice: EInvoice): string {
         </ram:NetPriceProductTradePrice>
       </ram:SpecifiedLineTradeAgreement>
       <ram:SpecifiedLineTradeDelivery>
-        <ram:BilledQuantity unitCode="${l.unite}">${l.quantite}</ram:BilledQuantity>
+        <ram:BilledQuantity unitCode="${escapeInvoiceMarkup(l.unite)}">${escapeInvoiceMarkup(l.quantite)}</ram:BilledQuantity>
       </ram:SpecifiedLineTradeDelivery>
       <ram:SpecifiedLineTradeSettlement>
         <ram:ApplicableTradeTax>
           <ram:TypeCode>VAT</ram:TypeCode>
           <ram:CategoryCode>S</ram:CategoryCode>
-          <ram:RateApplicablePercent>${l.taux_tva}</ram:RateApplicablePercent>
+          <ram:RateApplicablePercent>${escapeInvoiceMarkup(l.taux_tva)}</ram:RateApplicablePercent>
         </ram:ApplicableTradeTax>
         <ram:SpecifiedTradeSettlementLineMonetarySummation>
           <ram:LineTotalAmount>${l.montant_ht.toFixed(2)}</ram:LineTotalAmount>
@@ -137,33 +157,34 @@ function generateFacturX(invoice: EInvoice): string {
     </ram:GuidelineSpecifiedDocumentContextParameter>
   </rsm:ExchangedDocumentContext>
   <rsm:ExchangedDocument>
-    <ram:ID>${invoice.numero}</ram:ID>
+    <ram:ID>${escapeInvoiceMarkup(invoice.numero)}</ram:ID>
     <ram:TypeCode>380</ram:TypeCode>
     <ram:IssueDateTime>
-      <udt:DateTimeString format="102">${invoice.date.replace(/-/g, '')}</udt:DateTimeString>
+      <udt:DateTimeString format="102">${escapeInvoiceMarkup(invoice.date.replace(/-/g, ''))}</udt:DateTimeString>
     </ram:IssueDateTime>
   </rsm:ExchangedDocument>
   <rsm:SupplyChainTradeTransaction>
+    ${lines}
     <ram:ApplicableHeaderTradeAgreement>
       <ram:SellerTradeParty>
-        <ram:Name>${invoice.emetteur_nom}</ram:Name>
+        <ram:Name>${escapeInvoiceMarkup(invoice.emetteur_nom)}</ram:Name>
         <ram:SpecifiedLegalOrganization>
-          <ram:ID schemeID="SIRET">${invoice.emetteur_siret}</ram:ID>
+          <ram:ID schemeID="SIRET">${escapeInvoiceMarkup(invoice.emetteur_siret)}</ram:ID>
         </ram:SpecifiedLegalOrganization>
         <ram:PostalTradeAddress>
           <ram:PostcodeCode/>
-          <ram:LineOne>${invoice.emetteur_adresse}</ram:LineOne>
+          <ram:LineOne>${escapeInvoiceMarkup(invoice.emetteur_adresse)}</ram:LineOne>
           <ram:CountryCode>FR</ram:CountryCode>
         </ram:PostalTradeAddress>
       </ram:SellerTradeParty>
       <ram:BuyerTradeParty>
-        <ram:Name>${invoice.destinataire_nom}</ram:Name>
+        <ram:Name>${escapeInvoiceMarkup(invoice.destinataire_nom)}</ram:Name>
         <ram:SpecifiedLegalOrganization>
-          <ram:ID schemeID="SIRET">${invoice.destinataire_siret}</ram:ID>
+          <ram:ID schemeID="SIRET">${escapeInvoiceMarkup(invoice.destinataire_siret)}</ram:ID>
         </ram:SpecifiedLegalOrganization>
         <ram:PostalTradeAddress>
           <ram:PostcodeCode/>
-          <ram:LineOne>${invoice.destinataire_adresse}</ram:LineOne>
+          <ram:LineOne>${escapeInvoiceMarkup(invoice.destinataire_adresse)}</ram:LineOne>
           <ram:CountryCode>FR</ram:CountryCode>
         </ram:PostalTradeAddress>
       </ram:BuyerTradeParty>
@@ -178,7 +199,6 @@ function generateFacturX(invoice: EInvoice): string {
         <ram:DuePayableAmount>${invoice.montant_ttc.toFixed(2)}</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
     </ram:ApplicableHeaderTradeSettlement>
-    ${lines}
   </rsm:SupplyChainTradeTransaction>
 </rsm:CrossIndustryInvoice>`
 }
@@ -222,7 +242,7 @@ function exportFEC(invoices: EInvoice[]): void {
     ecritureNum++
   })
 
-  const csv = [headers.join('|'), ...rows.map(r => r.join('|'))].join('\n')
+  const csv = [headers.join('|'), ...rows.map(r => r.map(invoiceFecField).join('|'))].join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
@@ -234,32 +254,32 @@ function exportFEC(invoices: EInvoice[]): void {
 function generatePDF(invoice: EInvoice): void {
   const linesHtml = invoice.lignes.map(l => `
     <tr>
-      <td style="padding:8px;border-bottom:1px solid #eee">${l.description}</td>
-      <td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${l.quantite} ${l.unite}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee">${escapeInvoiceMarkup(l.description)}</td>
+      <td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${escapeInvoiceMarkup(l.quantite)} ${escapeInvoiceMarkup(l.unite)}</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${l.prix_unitaire_ht.toFixed(2)}€</td>
-      <td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${l.taux_tva}%</td>
+      <td style="padding:8px;border-bottom:1px solid #eee;text-align:center">${escapeInvoiceMarkup(l.taux_tva)}%</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${l.montant_ht.toFixed(2)}€</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:right">${l.montant_tva.toFixed(2)}€</td>
       <td style="padding:8px;border-bottom:1px solid #eee;text-align:right;font-weight:600">${l.montant_ttc.toFixed(2)}€</td>
     </tr>
   `).join('')
 
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Facture ${invoice.numero}</title>
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Facture ${escapeInvoiceMarkup(invoice.numero)}</title>
     <style>body{font-family:Arial,sans-serif;max-width:800px;margin:0 auto;padding:40px;color:#1a1a16}
     h1{color:#1b6b22}table{width:100%;border-collapse:collapse}th{background:#E8F5E9;text-align:left;padding:8px}
     .total-row td{font-weight:700;background:#f5f5f0}.info-grid{display:flex;gap:40px;margin:20px 0}
     .info-box{flex:1}h3{color:#1b6b22;margin-top:20px}.mentions{font-size:11px;color:#666;margin-top:30px;border-top:1px solid #ccc;padding-top:12px}</style></head><body>
     <div style="display:flex;justify-content:space-between;align-items:center">
-      <h1>🧾 Facture ${invoice.numero}</h1>
-      <div style="text-align:right"><strong>KopéAgri Caraïbes</strong><br>SIRET: ${invoice.emetteur_siret}<br>${invoice.emetteur_adresse}</div>
+      <h1>🧾 Facture ${escapeInvoiceMarkup(invoice.numero)}</h1>
+      <div style="text-align:right"><strong>KopéAgri Caraïbes</strong><br>SIRET: ${escapeInvoiceMarkup(invoice.emetteur_siret)}<br>${escapeInvoiceMarkup(invoice.emetteur_adresse)}</div>
     </div>
     <div class="info-grid">
-      <div class="info-box"><h3>Émetteur</h3><p>${invoice.emetteur_nom}<br>${invoice.emetteur_adresse}<br>SIRET: ${invoice.emetteur_siret}</p></div>
-      <div class="info-box"><h3>Destinataire</h3><p>${invoice.destinataire_nom}<br>${invoice.destinataire_adresse}<br>SIRET: ${invoice.destinataire_siret}</p></div>
+      <div class="info-box"><h3>Émetteur</h3><p>${escapeInvoiceMarkup(invoice.emetteur_nom)}<br>${escapeInvoiceMarkup(invoice.emetteur_adresse)}<br>SIRET: ${escapeInvoiceMarkup(invoice.emetteur_siret)}</p></div>
+      <div class="info-box"><h3>Destinataire</h3><p>${escapeInvoiceMarkup(invoice.destinataire_nom)}<br>${escapeInvoiceMarkup(invoice.destinataire_adresse)}<br>SIRET: ${escapeInvoiceMarkup(invoice.destinataire_siret)}</p></div>
     </div>
     <p><strong>Date :</strong> ${new Date(invoice.date).toLocaleDateString('fr-FR')} &nbsp;|&nbsp; <strong>Échéance :</strong> ${invoice.date_echeance ? new Date(invoice.date_echeance).toLocaleDateString('fr-FR') : '—'} &nbsp;|&nbsp; <strong>Statut :</strong> ${STATUS_CFG[invoice.status].label}</p>
-    ${invoice.conditions_paiement ? `<p><strong>Conditions de paiement :</strong> ${invoice.conditions_paiement}</p>` : ''}
-    ${invoice.chorus_pro ? '<p style="color:#0277BD">🏛️ Compatible Chorus Pro — Facturation électronique DGFIP</p>' : ''}
+    ${invoice.conditions_paiement ? `<p><strong>Conditions de paiement :</strong> ${escapeInvoiceMarkup(invoice.conditions_paiement)}</p>` : ''}
+    ${invoice.chorus_pro ? '<p style="color:#0277BD">🏛️ Destination Chorus Pro déclarée — transmission non vérifiée</p>' : ''}
     <h3>Détail</h3>
     <table><thead><tr><th>Description</th><th>Qté</th><th>P.U. HT</th><th>TVA</th><th>Montant HT</th><th>TVA</th><th>Total TTC</th></tr></thead>
     <tbody>${linesHtml}</tbody>
@@ -268,9 +288,9 @@ function generatePDF(invoice: EInvoice): void {
       <tr class="total-row"><td colspan="4"></td><td style="padding:8px">Total TVA</td><td style="padding:8px"></td><td style="padding:8px;text-align:right">${invoice.montant_tva.toFixed(2)}€</td></tr>
       <tr class="total-row" style="font-size:18px"><td colspan="4"></td><td style="padding:8px">Total TTC / Net à payer</td><td style="padding:8px"></td><td style="padding:8px;text-align:right">${invoice.montant_ttc.toFixed(2)}€</td></tr>
     </tfoot></table>
-    ${invoice.mentions_legales ? `<div class="mentions">${invoice.mentions_legales.replace(/\n/g, '<br>')}</div>` : ''}
-    ${invoice.notes ? `<h3>Notes</h3><p>${invoice.notes}</p>` : ''}
-    <p style="margin-top:20px;font-size:12px;color:#888">Facture émise conformément à la loi 2024 sur la facturation électronique — Format Factur-X (CII Cross Industry Invoice)</p>
+    ${invoice.mentions_legales ? `<div class="mentions">${escapeInvoiceMarkup(invoice.mentions_legales).replace(/\n/g, '<br>')}</div>` : ''}
+    ${invoice.notes ? `<h3>Notes</h3><p>${escapeInvoiceMarkup(invoice.notes)}</p>` : ''}
+    <p style="margin-top:20px;font-size:12px;color:#888">Document généré — conformité électronique non vérifiée.</p>
     </body></html>`
 
   const printWindow = window.open('', '_blank')
@@ -287,7 +307,7 @@ function exportCSV(invoices: EInvoice[]): void {
   const rows = invoices.map(i => [
     i.numero, i.date, i.emetteur_nom, i.emetteur_siret, i.destinataire_nom, i.destinataire_siret,
     i.montant_ht.toFixed(2), i.montant_tva.toFixed(2), i.montant_ttc.toFixed(2), i.status, i.chorus_pro ? 'Oui' : 'Non'
-  ].map(v => `"${v}"`).join(','))
+  ].map(invoiceCsvCell).join(','))
   const csv = [headers.join(','), ...rows].join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
@@ -392,7 +412,7 @@ const EInvoicingPage: React.FC = () => {
     const blob = new Blob([xml], { type: 'application/xml' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = url; a.download = `factur-x_${invoice.numero}.xml`; a.click()
+    a.href = url; a.download = `cii_${invoice.numero}.xml`; a.click()
     URL.revokeObjectURL(url)
   }
 
@@ -451,9 +471,9 @@ const EInvoicingPage: React.FC = () => {
           <h1><FileText size={28} /> Facturation Électronique</h1>
           <p className="page-subtitle">
             <span className="badge badge-blue" style={{ fontSize: 11, marginRight: 8 }}>
-              <Shield size={12} /> Conforme loi 2024
+              <Shield size={12} /> Format à valider
             </span>
-            Facturation électronique obligatoire — Format Factur-X (CII) — Compatible Chorus Pro
+            Export XML CII préparatoire — conformité et transmission non vérifiées
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -473,9 +493,9 @@ const EInvoicingPage: React.FC = () => {
       <div className="section-block" style={{ marginBottom: 20, background: 'var(--blue-100)', borderLeft: '4px solid var(--blue-600)', display: 'flex', alignItems: 'center', gap: 14 }}>
         <Shield size={24} style={{ color: 'var(--blue-600)', flexShrink: 0 }} />
         <div>
-          <strong style={{ fontSize: 14 }}>Conformité facturation électronique DGFIP (loi 2024)</strong>
+          <strong style={{ fontSize: 14 }}>Contrôle préalable à la facturation électronique</strong>
           <p style={{ fontSize: 13, color: 'var(--gray-600)', margin: 0 }}>
-            Format Factur-X (CII Cross Industry Invoice) — Champs obligatoires : SIRET émetteur/destinataire, numéro, date, montants HT/TTC, TVA, conditions de paiement, mentions légales
+            XML CII préparatoire — informations renseignées : SIRET émetteur/destinataire, numéro, date, montants HT/TTC, TVA, conditions de paiement, mentions légales
           </p>
         </div>
       </div>
@@ -696,7 +716,7 @@ const EInvoicingPage: React.FC = () => {
 
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
                       <button className="btn btn-outline btn-sm" onClick={e => { e.stopPropagation(); handleExportXML(inv) }}>
-                        <Download size={14} /> Export Factur-X XML
+                        <Download size={14} /> Export XML CII (à valider)
                       </button>
                       <button className="btn btn-outline btn-sm" onClick={e => { e.stopPropagation(); generatePDF(inv) }}>
                         <Printer size={14} /> Imprimer PDF
